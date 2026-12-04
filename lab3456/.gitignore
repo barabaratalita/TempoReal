@@ -1,0 +1,24 @@
+# Ignorar todos os arquivos e pastas
+*
+
+# Permitir que o Git acesse as subpastas
+!*/
+
+# Permitir arquivos C
+!*.c
+
+# Permitir arquivos de cabeçalho
+!*.h
+
+# Permitir arquivos Markdown
+!*.md
+
+# Permitir arquivos CMake
+!CMakeLists.txt
+
+# Permitir o próprio .gitignore
+!.gitignore
+
+# Ignorar arquivos e pastas de compilação
+build/
+**/build/
