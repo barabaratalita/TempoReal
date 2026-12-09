@@ -15,5 +15,5 @@ void app_main(void)
     if (app_start() != ESP_OK) {
         ESP_LOGE(TAG, "falha ao iniciar a aplicacao");
     }
-   
+    /* app_main pode retornar: as tarefas continuam rodando */
 }

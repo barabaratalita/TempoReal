@@ -1,4 +1,8 @@
 #pragma once
+/*
+ * config.h - Parametros do Trabalho Final de STR (FreeRTOS)
+ * Mesmos parametros obrigatorios do Laboratorio 1.
+ */
 
 /* ---------- Parametros obrigatorios ---------- */
 #define AUDIO_FS_HZ          16000
@@ -21,14 +25,14 @@
 /* ---------- Deteccao de evento (ajuste conforme o microfone) ---------- */
 #define EVENT_ENERGY_ON      0.0020f  /* limiar para disparar o evento        */
 #define EVENT_ENERGY_OFF     0.0008f  /* histerese: so rearma abaixo disto    */
-#define EVENT_REFRACTORY_BLK 4        /* tempo refratario em blocos (256 ms)  */
+#define EVENT_REFRACTORY_MS  256      /* tempo refratario (timer one-shot)    */
 #define NOTE_MIN_ENERGY      2.0e-5f  /* abaixo disto considera silencio      */
 
 /* ---------- Entrada de audio ---------- */
-#define AUDIO_USE_SIM        0     
 #define AUDIO_REMOVE_DC      1        /* remove offset DC do INMP441          */
 #define AUDIO_GAIN           1.0f
-#define I2S_CHUNK_SAMPLES    128      /* leitura I2S: 128 amostras = 8 ms     */
+#define I2S_CHUNK_SAMPLES    128      /* DMA/leitura: 128 amostras = 8 ms     */
+#define AUDIO_STREAM_CHUNKS  16       /* stream buffer ISR->acq: 16 chunks (128 ms) */
 #define I2S_BCLK_GPIO        26       /* SCK do INMP441                       */
 #define I2S_WS_GPIO          25       /* WS  do INMP441                       */
 #define I2S_DIN_GPIO         33       /* SD  do INMP441 (L/R -> GND)          */
@@ -40,7 +44,7 @@
 #define PRIO_FFT             4
 #define PRIO_NOTE            3
 #define PRIO_DISPLAY         2
-#define PRIO_STATS           1
+#define PRIO_MONITOR         1
 
 #define CORE_ACQ             1
 #define CORE_EVENT           1
@@ -48,17 +52,18 @@
 #define CORE_FFT             0
 #define CORE_NOTE            0
 #define CORE_DISPLAY         0
-#define CORE_STATS           0
+#define CORE_MONITOR         0
 
 #define STACK_ACQ            4096
 #define STACK_DISPATCH       3072
 #define STACK_EVENT          3072
 #define STACK_FFT            4096
 #define STACK_NOTE           3072
-#define STACK_DISPLAY        4096
-#define STACK_STATS          4096
+#define STACK_DISPLAY        5120
+#define STACK_MONITOR        3072
 
 /* ---------- Saida ---------- */
 #define PRINT_EVERY_N_BLOCKS 4        /* relatorio a cada 256 ms (eventos sempre) */
 #define STATS_PERIOD_MS      5000     /* timer de estatisticas                */
 #define RESULT_QUEUE_LEN     8
+#define WATCHDOG_MS          (3 * BLOCK_PERIOD_MS)   /* sem bloco por 192 ms = audio perdido */

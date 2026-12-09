@@ -1,7 +1,7 @@
 #pragma once
 #include "config.h"
 
-
+/* Estado interno do FIR: preservado entre blocos (nunca reiniciado na troca) */
 typedef struct {
     float hist[FIR_NUM_TAPS];  /* hist[pos] = x[n], hist[pos+1] = x[n-1] ... */
     int   pos;

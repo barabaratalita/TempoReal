@@ -82,9 +82,9 @@ static inline void print_lock(void)   { xSemaphoreTakeRecursive(s_print_mutex, p
 static inline void print_unlock(void) { xSemaphoreGiveRecursive(s_print_mutex); }
 static inline void barrier(EventBits_t my) { xEventGroupSync(s_sys_eg, my, SYNC_ALL, portMAX_DELAY); }
 
-
-//Callbacks dos timers de software (rodam na task "Tmr Svc": nao bloquear)
-
+/* ======================================================================
+ * Callbacks dos timers de software (rodam na task "Tmr Svc": nao bloquear)
+ * ====================================================================== */
 static void refrac_cb(TimerHandle_t t) { s_refractory = false; }
 
 static void wd_cb(TimerHandle_t t)
@@ -95,8 +95,9 @@ static void wd_cb(TimerHandle_t t)
 
 static void stats_cb(TimerHandle_t t) { xSemaphoreGive(s_stats_sem); }
 
-
- //task_acq: stream buffer (alimentado pela ISR do I2S) -> FIR -> buffer ativo
+/* ======================================================================
+ * task_acq: stream buffer (alimentado pela ISR do I2S) -> FIR -> buffer ativo
+ * ====================================================================== */
 static void task_acq(void *arg)
 {
     fir_t fir;
@@ -153,10 +154,10 @@ static void task_acq(void *arg)
     }
 }
 
-/* 
-  task_dispatch: inicio de ciclo de 64 ms. Passa o indice do buffer no VALOR
-  da notificacao e acorda energia/evento e FFT em paralelo.
-*/
+/* ======================================================================
+ * task_dispatch: inicio de ciclo de 64 ms. Passa o indice do buffer no VALOR
+ * da notificacao e acorda energia/evento e FFT em paralelo.
+ * ====================================================================== */
 static void task_dispatch(void *arg)
 {
     barrier(SYNC_DISPATCH);
@@ -170,8 +171,9 @@ static void task_dispatch(void *arg)
     }
 }
 
-
- //task_event: energia + evento. Tempo refratario controlado por timer one-shot.
+/* ======================================================================
+ * task_event: energia + evento. Tempo refratario controlado por timer one-shot.
+ * ====================================================================== */
 static void task_event(void *arg)
 {
     event_det_t det;
@@ -198,8 +200,9 @@ static void task_event(void *arg)
     }
 }
 
-
- // task_fft: FFT 1024 pontos e frequencia dominante (80..1200 Hz)
+/* ======================================================================
+ * task_fft: FFT 1024 pontos e frequencia dominante (80..1200 Hz)
+ * ====================================================================== */
 static void task_fft(void *arg)
 {
     fft_init();
@@ -218,8 +221,9 @@ static void task_fft(void *arg)
     }
 }
 
-
- //task_note: encontro (event group) -> nota -> confere prazo -> libera buffer
+/* ======================================================================
+ * task_note: encontro (event group) -> nota -> confere prazo -> libera buffer
+ * ====================================================================== */
 static void task_note(void *arg)
 {
     barrier(SYNC_NOTE);
@@ -274,10 +278,10 @@ static void task_note(void *arg)
     }
 }
 
-/*
-  task_monitor: periodica (vTaskDelayUntil) no periodo do bloco: amostra a
- ocupacao da fila/buffers e mede o jitter do proprio periodo.
- */
+/* ======================================================================
+ * task_monitor: periodica (vTaskDelayUntil) no periodo do bloco: amostra a
+ * ocupacao da fila/buffers e mede o jitter do proprio periodo.
+ * ====================================================================== */
 static void task_monitor(void *arg)
 {
     barrier(SYNC_MONITOR);
@@ -303,9 +307,9 @@ static void task_monitor(void *arg)
     }
 }
 
-/* 
-  task_display: espera um QUEUE SET (resultados OU pedido de estatisticas)
- */
+/* ======================================================================
+ * task_display: espera um QUEUE SET (resultados OU pedido de estatisticas)
+ * ====================================================================== */
 static void print_result(const result_t *r)
 {
     double t = (double)(r->block_id + 1) * BLOCK_PERIOD_MS / 1000.0;
@@ -325,12 +329,10 @@ static void print_result(const result_t *r)
     print_unlock();
 }
 
-static void print_runtime(void)
+static void print_last(const result_t *r)
 {
-    static char rt[1024];                       /* so a task_display usa */
-    print_lock();                               /* recursivo: ja esta travado pelo chamador */
-    vTaskGetRunTimeStats(rt);
-    printf("--- CPU por tarefa (tempo em us | %%) ---\n%s", rt);
+    print_lock();                               /* aninhado: o chamador (print_stats) ja travou */
+    printf("Ultimo resultado: %.1f Hz  %s  (%+.1f cents)\n", r->freq_hz, r->note.name, r->note.cents);
     print_unlock();
 }
 
@@ -366,8 +368,7 @@ static void print_stats(void)
     printf("Audio: chunks perdidos na ISR=%lu  watchdog disparou=%lu vez(es)  %s\n",
            (unsigned long)audio_dropped_chunks(), (unsigned long)lost,
            lost_now ? "[SEM AUDIO AGORA]" : "[audio ok]");
-    if (have_last && last.note_valid)
-        printf("Ultimo resultado: %.1f Hz  %s  (%+.1f cents)\n", last.freq_hz, last.note.name, last.note.cents);
+    if (have_last && last.note_valid) print_last(&last);   /* trava o mesmo mutex de novo (recursivo) */
     printf("Stack livre (words): acq=%u fft=%u event=%u note=%u display=%u monitor=%u\n",
            (unsigned)uxTaskGetStackHighWaterMark(h_acq),
            (unsigned)uxTaskGetStackHighWaterMark(h_fft),
@@ -375,7 +376,6 @@ static void print_stats(void)
            (unsigned)uxTaskGetStackHighWaterMark(h_note),
            (unsigned)uxTaskGetStackHighWaterMark(h_display),
            (unsigned)uxTaskGetStackHighWaterMark(h_monitor));
-    print_runtime();
     printf("=================================================\n");
     print_unlock();
 }
@@ -397,11 +397,16 @@ static void task_display(void *arg)
     }
 }
 
-
-//Inicializacao
-
+/* ======================================================================
+ * Inicializacao
+ * ====================================================================== */
 esp_err_t app_start(void)
 {
+    if (configTICK_RATE_HZ != 1000)
+        ESP_LOGW(TAG, "tick do FreeRTOS = %d Hz (esperado 1000): timeouts de 64 ms ficam imprecisos. "
+                      "Apague o sdkconfig e rode 'idf.py fullclean' para aplicar o sdkconfig.defaults",
+                 (int)configTICK_RATE_HZ);
+
     esp_err_t err = audio_init();
     if (err != ESP_OK) { ESP_LOGE(TAG, "audio_init falhou: %s", esp_err_to_name(err)); return err; }
 

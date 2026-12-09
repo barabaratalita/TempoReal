@@ -20,5 +20,5 @@ typedef struct {
     bool        note_valid;
     note_info_t note;
     uint32_t    fir_us, event_us, fft_us, note_us;
-    uint32_t    proc_us;  
+    uint32_t    proc_us;   /* do bloco pronto ate o fim da identificacao   */
 } result_t;

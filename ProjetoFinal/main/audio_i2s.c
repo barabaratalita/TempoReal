@@ -59,7 +59,7 @@ esp_err_t audio_init(void)
     if (err != ESP_OK) return err;
 
     i2s_event_callbacks_t cbs = { .on_recv = i2s_on_recv };
-    return i2s_channel_register_event_callbacks(s_rx, &cbs, NULL);
+    return i2s_channel_register_event_callback(s_rx, &cbs, NULL);
 }
 
 esp_err_t audio_start(void)
